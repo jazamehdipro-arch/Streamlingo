@@ -518,6 +518,51 @@ begin
       where id = 'aaaaaaaa-0000-0000-0000-000000000004') = 1);
 end $$;
 
+-- ------------------------------------------- 16. départ d'un commercial
+
+do $$
+declare n integer; failed boolean := false;
+begin
+  set local role authenticated;
+  set local request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+  begin
+    perform public.retire_member('33333333-3333-3333-3333-333333333333');
+  exception when others then failed := true;
+  end;
+  perform t.check('Un commercial ne retire personne de l''équipe', failed);
+
+  set local request.jwt.claim.sub = '11111111-1111-1111-1111-111111111111';
+  failed := false;
+  begin
+    perform public.retire_member('11111111-1111-1111-1111-111111111111');
+  exception when others then failed := true;
+  end;
+  perform t.check('Le responsable ne peut pas se retirer lui-même', failed);
+
+  perform public.retire_member('33333333-3333-3333-3333-333333333333');
+  set local role postgres;
+
+  perform t.check('Le commercial retiré est désactivé, pas supprimé',
+    (select actif = false from public.profiles
+      where id = '33333333-3333-3333-3333-333333333333'));
+  perform t.check('Son nom reste lisible dans l''historique',
+    not exists (select 1 from public.activities where author_nom is null));
+  perform t.check('Ses affaires encaissées lui restent attachées',
+    (select owner_id from public.leads
+      where id = 'aaaaaaaa-0000-0000-0000-000000000004')
+      = '33333333-3333-3333-3333-333333333333');
+end $$;
+
+do $$
+declare n integer;
+begin
+  set local role authenticated;
+  set local request.jwt.claim.sub = '33333333-3333-3333-3333-333333333333';
+  select count(*) into n from public.leads;
+  perform t.check('Un compte désactivé ne lit plus aucune fiche', n = 0, n || ' fiches');
+  set local role postgres;
+end $$;
+
 -- ---------------------------------------------------------------- verdict
 
 \pset format unaligned

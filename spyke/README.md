@@ -11,12 +11,11 @@ l'authentification, TypeScript.
 ## État
 
 Étape 1 de l'ordre de travail du brief — **schéma, RLS et tests de sécurité** —
-terminée et en attente de validation. L'interface n'est pas commencée : le
-brief demande explicitement de valider le schéma avant.
+terminée, décisions de business prises. Prochaine étape : auth et gestion de
+l'équipe.
 
 À lire : **[`docs/SCHEMA.md`](docs/SCHEMA.md)**, qui explique les choix, les
-trois écarts par rapport au schéma du brief, et les six points qui demandent
-une décision.
+trois écarts par rapport au schéma du brief, et les décisions arrêtées.
 
 ## Contenu
 
@@ -26,8 +25,9 @@ supabase/migrations/0002_rls.sql          policies + triggers de garde
 supabase/migrations/0003_file_agenda.sql  file d'appel, créneaux, commissions
 supabase/migrations/0004_rgpd.sql         conservation, effacement, droit d'accès
 supabase/migrations/0005_realtime.sql     publication Realtime sur leads
+supabase/migrations/0006_depart_equipe.sql départ d'un commercial, comptes désactivés
 supabase/tests/00_local_stub.sql          Supabase simulé pour un Postgres nu
-supabase/tests/rls_test.sql               52 tests de sécurité des règles
+supabase/tests/rls_test.sql               58 tests de sécurité des règles
 ```
 
 ## Vérifier
@@ -38,11 +38,11 @@ psql -v ON_ERROR_STOP=1 \
   -f tests/00_local_stub.sql \
   -f migrations/0001_schema.sql -f migrations/0002_rls.sql \
   -f migrations/0003_file_agenda.sql -f migrations/0004_rgpd.sql \
-  -f migrations/0005_realtime.sql \
+  -f migrations/0005_realtime.sql -f migrations/0006_depart_equipe.sql \
   -f tests/rls_test.sql
 ```
 
-Sortie non nulle si un seul test échoue. Vérifié sur PostgreSQL 16 : 52/52.
+Sortie non nulle si un seul test échoue. Vérifié sur PostgreSQL 16 : 58/58.
 
 ## Suite prévue
 

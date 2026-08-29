@@ -1,11 +1,11 @@
 # Spyke Prospection — schéma et policies, à valider
 
 Étape 1 de l'ordre de travail du brief : le schéma Supabase, la RLS, et les
-tests de sécurité des règles. Aucune interface n'est écrite tant que ce
-document n'est pas validé.
+tests de sécurité des règles. Les décisions de business sont prises (§7) ;
+l'interface vient ensuite.
 
-Tout ce qui suit est appliqué et testé sur PostgreSQL 16 : les cinq migrations
-passent, et les 52 tests de sécurité passent (`supabase/tests/rls_test.sql`).
+Tout ce qui suit est appliqué et testé sur PostgreSQL 16 : les six migrations
+passent, et les 58 tests de sécurité passent (`supabase/tests/rls_test.sql`).
 
 ---
 
@@ -190,33 +190,28 @@ classement.
 
 ---
 
-## 7. Ce sur quoi j'ai besoin de ta décision
+## 7. Décisions prises
 
-1. **`rdv_honore` sur `leads`** plutôt que sur `deals` (§1a) — c'est le seul
-   moyen de garder à la fois « le commercial clôture son RDV » et « le
-   commercial n'écrit rien dans l'argent ». D'accord ?
-2. **La file devient servie par le serveur** (§1b). Conséquence sur l'écran :
-   « Passer cette fiche » relâche le bail et demande la suivante, au lieu
-   d'avancer un index local. Le commercial ne verra pas de différence, mais
-   c'est un changement réel par rapport au prototype. Bail à 20 minutes : trop
-   court, trop long ?
-3. **Les taux de commission (20 / 15 / 10 %, 12 mois) sont écrits dans la vue.**
-   Si tu comptes un jour les renégocier par apporteur, il faut les sortir dans
-   une table dès maintenant — les changer après coup fausserait les
-   commissions déjà calculées.
-4. **La grille de disponibilités est unique** : c'est ton agenda. Si quelqu'un
-   d'autre doit pouvoir faire passer des audits un jour, il faut une colonne
-   propriétaire tout de suite ; l'ajouter plus tard casse l'unicité des
-   créneaux.
-5. **Retirer un commercial de l'équipe** : je le désactive et je relâche ses
-   fiches au vivier, sans le supprimer, pour que l'historique reste lisible
-   (« Appel passé · Alice » ne doit pas devenir « Appel passé · Inconnu »).
-   Le prototype le supprimait. Je pars sur la désactivation, dis-moi si tu
-   préfères l'inverse.
-6. **Un commercial voit-il le prénom des autres ?** Aujourd'hui non : il ne lit
-   que sa propre ligne de `profiles`. L'agenda lui montre donc des créneaux
-   occupés sans dire par qui. C'est le plus étanche, et je pense que c'est ce
-   que tu veux, mais ça se relâche en une ligne si tu préfères.
+Les quatre questions de business sont tranchées, et le schéma les applique.
+
+| Décision | Ce qui est en place |
+|---|---|
+| **Taux de commission figés** (20 / 15 / 10 %, 12 mois) | Écrits dans `v_commissions`. Rien à régler, rien à maintenir. Les rendre modifiables plus tard reste possible mais demandera de conserver le taux appliqué sur chaque affaire déjà calculée. |
+| **Une seule grille de disponibilités**, la tienne | `availability` n'a pas de colonne propriétaire. C'est le point le moins réversible : si quelqu'un d'autre doit faire passer des audits un jour, il faudra reprendre l'unicité des créneaux. |
+| **Un commercial qui part est désactivé, pas supprimé** | `retire_member()` : son compte ne lit plus rien, ses fiches encore en prospection repartent au vivier, son prénom reste dans l'historique. Les fiches qui ont abouti (RDV calé, argent encaissé) lui restent attachées — sinon ses commissions dues disparaîtraient du tableau au moment même où il faut les lui verser. |
+| **Les commerciaux ne voient rien les uns des autres** | Chacun ne lit que sa propre ligne de `profiles`. L'agenda leur montre « créneau pris », sans dire par qui. |
+
+Deux choix techniques que j'ai tranchés moi-même, tous deux réversibles en une
+ligne si tu veux en changer à l'usage :
+
+- **La présence au rendez-vous (`rdv_honore`) vit sur la fiche, pas sur
+  l'argent.** C'était le seul moyen de garder à la fois « le commercial clôture
+  son RDV » et « le commercial n'écrit rien dans l'argent », deux exigences du
+  brief qui se contredisaient.
+- **Le bail sur une fiche servie dure 20 minutes.** Trop court, le collègue
+  récupère la fiche pendant un appel qui s'éternise ; trop long, une fiche
+  reste bloquée après une fermeture d'onglet. Vingt minutes couvre un appel et
+  sa saisie.
 
 ---
 
@@ -228,7 +223,7 @@ psql -v ON_ERROR_STOP=1 \
   -f tests/00_local_stub.sql \
   -f migrations/0001_schema.sql -f migrations/0002_rls.sql \
   -f migrations/0003_file_agenda.sql -f migrations/0004_rgpd.sql \
-  -f migrations/0005_realtime.sql \
+  -f migrations/0005_realtime.sql -f migrations/0006_depart_equipe.sql \
   -f tests/rls_test.sql
 ```
 
