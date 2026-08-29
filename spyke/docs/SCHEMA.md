@@ -4,8 +4,8 @@
 tests de sécurité des règles. Les décisions de business sont prises (§7) ;
 l'interface vient ensuite.
 
-Tout ce qui suit est appliqué et testé sur PostgreSQL 16 : les six migrations
-passent, et les 58 tests de sécurité passent (`supabase/tests/rls_test.sql`).
+Tout ce qui suit est appliqué et testé sur PostgreSQL 16 : les sept migrations
+passent, et les 62 tests de sécurité passent (`supabase/tests/rls_test.sql`).
 
 ---
 
@@ -224,6 +224,7 @@ psql -v ON_ERROR_STOP=1 \
   -f migrations/0001_schema.sql -f migrations/0002_rls.sql \
   -f migrations/0003_file_agenda.sql -f migrations/0004_rgpd.sql \
   -f migrations/0005_realtime.sql -f migrations/0006_depart_equipe.sql \
+  -f migrations/0007_amorcage.sql \
   -f tests/rls_test.sql
 ```
 

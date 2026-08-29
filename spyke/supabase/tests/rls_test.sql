@@ -28,10 +28,12 @@ $$;
 
 -- ---------------------------------------------------------------- jeu d'essai
 
-insert into auth.users (id, email, raw_user_meta_data) values
-  ('11111111-1111-1111-1111-111111111111', 'mehdi@spyke.fr',  '{"nom":"Mehdi"}'),
-  ('22222222-2222-2222-2222-222222222222', 'alice@spyke.fr',  '{"nom":"Alice"}'),
-  ('33333333-3333-3333-3333-333333333333', 'bob@spyke.fr',    '{"nom":"Bob"}');
+-- Mehdi est le premier compte : il devient responsable de lui-même.
+-- Alice et Bob sont créés par lui, avec la clé de service (app_metadata).
+insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data) values
+  ('11111111-1111-1111-1111-111111111111', 'mehdi@spyke.fr', '{"nom":"Mehdi"}', '{}'),
+  ('22222222-2222-2222-2222-222222222222', 'alice@spyke.fr', '{"nom":"Alice"}', '{"spyke_role":"commercial"}'),
+  ('33333333-3333-3333-3333-333333333333', 'bob@spyke.fr',   '{"nom":"Bob"}',   '{"spyke_role":"commercial"}');
 
 insert into public.leads (id, secteur, nom, tel, ville, prio, statut) values
   ('aaaaaaaa-0000-0000-0000-000000000001', 'Notaires',  'Étude Alpha',  '01 11 11 11 11', 'Lyon',  'A', 'a_appeler'),
@@ -561,6 +563,44 @@ begin
   select count(*) into n from public.leads;
   perform t.check('Un compte désactivé ne lit plus aucune fiche', n = 0, n || ' fiches');
   set local role postgres;
+end $$;
+
+-- ------------------------------------------- 17. amorçage des comptes
+
+do $$
+begin
+  perform t.check('L''équipe n''est plus vide une fois le premier compte créé',
+    public.equipe_vide() = false);
+
+  -- Quelqu'un qui trouve l'URL et s'inscrit tout seul.
+  insert into auth.users (id, email, raw_user_meta_data)
+  values ('99999999-9999-9999-9999-999999999999', 'intrus@ailleurs.fr', '{"nom":"Intrus"}');
+
+  perform t.check('Une inscription non invitée ne reçoit pas de fiche d''équipe',
+    (select count(*) from public.profiles
+      where id = '99999999-9999-9999-9999-999999999999') = 0);
+end $$;
+
+do $$
+declare n integer;
+begin
+  set local role authenticated;
+  set local request.jwt.claim.sub = '99999999-9999-9999-9999-999999999999';
+  select count(*) into n from public.leads;
+  perform t.check('Une inscription non invitée ne lit aucune fiche', n = 0, n || ' fiches');
+  set local role postgres;
+end $$;
+
+do $$
+begin
+  -- Compte créé par le responsable avec la clé de service.
+  insert into auth.users (id, email, raw_user_meta_data, raw_app_meta_data)
+  values ('88888888-8888-8888-8888-888888888888', 'youcef@spyke.fr',
+          '{"nom":"Youcef"}', '{"spyke_role":"commercial"}');
+
+  perform t.check('Un compte créé par le responsable entre comme commercial',
+    (select role = 'commercial' and nom = 'Youcef' from public.profiles
+      where id = '88888888-8888-8888-8888-888888888888'));
 end $$;
 
 -- ---------------------------------------------------------------- verdict

@@ -14,7 +14,9 @@ create schema if not exists auth;
 create table auth.users (
   id                 uuid primary key,
   email              text,
-  raw_user_meta_data jsonb not null default '{}'::jsonb
+  raw_user_meta_data jsonb not null default '{}'::jsonb,
+  -- écrit uniquement par la clé de service, jamais par l'utilisateur
+  raw_app_meta_data  jsonb not null default '{}'::jsonb
 );
 
 -- Identique à Supabase : l'identité vient du JWT porté par la session.
