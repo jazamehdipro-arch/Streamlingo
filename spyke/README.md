@@ -10,7 +10,7 @@ l'authentification, TypeScript.
 
 ## État
 
-- **Étape 1 — schéma, RLS, tests de sécurité** : terminée. 62 tests passants.
+- **Étape 1 — schéma, RLS, tests de sécurité** : terminée. 66 tests passants.
 - **Étape 2 — authentification et gestion de l'équipe** : terminée. Le build
   Next.js et le lint passent, l'écran de connexion a été vérifié dans un
   navigateur.
@@ -19,16 +19,18 @@ l'authentification, TypeScript.
 À lire : **[`docs/SCHEMA.md`](docs/SCHEMA.md)**, qui explique les choix, les
 trois écarts par rapport au schéma du brief, et les décisions arrêtées.
 
-### Ce qui bloque une mise en service réelle
+### La base est en service
 
-Il faut un projet Supabase, que je ne peux pas créer à ta place : c'est ton
-compte et ta facturation. Une fois créé, il faut appliquer les migrations,
-renseigner `.env.local` d'après `.env.example`, et laisser l'inscription
-ouverte le temps de créer le premier compte — celui-là devient responsable, les
-suivants ne reçoivent rien sans passer par l'écran Réglages.
+Projet Supabase `spyke-prospection`, région Paris (eu-west-3), référence
+`omnrmdibmgttesqvexrt`. Les huit migrations y sont appliquées. Vérifié en
+base : les sept tables ont la RLS active, le rôle `anon` ne lit aucune d'elles,
+et aucune fonction sensible ne lui est accessible.
 
-L'écran équipe n'a donc pas encore été essayé contre une vraie base : sa
-logique est couverte côté base par les tests, pas encore de bout en bout.
+### Reste à faire pour la mise en ligne
+
+Le projet Vercel n'existe pas encore : la connexion Vercel de la session de
+développement n'a pas le droit de créer un projet (`403 forbidden`). À faire
+une fois, à la main — voir « Déployer » ci-dessous.
 
 ## Contenu
 
@@ -46,8 +48,9 @@ supabase/migrations/0004_rgpd.sql         conservation, effacement, droit d'acc�
 supabase/migrations/0005_realtime.sql     publication Realtime sur leads
 supabase/migrations/0006_depart_equipe.sql départ d'un commercial, comptes désactivés
 supabase/migrations/0007_amorcage.sql     qui a le droit d'obtenir un accès
+supabase/migrations/0008_droits_fonctions.sql  droits d'exécution des fonctions
 supabase/tests/00_local_stub.sql          Supabase simulé pour un Postgres nu
-supabase/tests/rls_test.sql               62 tests de sécurité des règles
+supabase/tests/rls_test.sql               66 tests de sécurité des règles
 ```
 
 ## Vérifier
@@ -59,11 +62,11 @@ psql -v ON_ERROR_STOP=1 \
   -f migrations/0001_schema.sql -f migrations/0002_rls.sql \
   -f migrations/0003_file_agenda.sql -f migrations/0004_rgpd.sql \
   -f migrations/0005_realtime.sql -f migrations/0006_depart_equipe.sql \
-  -f migrations/0007_amorcage.sql \
+  -f migrations/0007_amorcage.sql -f migrations/0008_droits_fonctions.sql \
   -f tests/rls_test.sql
 ```
 
-Sortie non nulle si un seul test échoue. Vérifié sur PostgreSQL 16 : 62/62.
+Sortie non nulle si un seul test échoue. Vérifié sur PostgreSQL 16 : 66/66.
 
 Et pour l'application :
 
@@ -72,6 +75,23 @@ npm install
 cp .env.example .env.local   # renseigner le projet Supabase
 npm run build
 ```
+
+## Déployer
+
+Sur Vercel : **Add New › Project**, importer ce dépôt, puis
+
+- **Root Directory** : `spyke`
+- **Production Branch** : la branche qui porte ce dossier
+- **Environment Variables** : les trois de `.env.example`
+
+`NEXT_PUBLIC_SUPABASE_URL` et `NEXT_PUBLIC_SUPABASE_ANON_KEY` ne sont pas des
+secrets — elles partent dans le navigateur de chaque visiteur, c'est prévu.
+Ce qui protège les données, c'est la RLS, pas la clé.
+
+`SUPABASE_SERVICE_ROLE_KEY` en est un vrai : elle contourne la RLS. Elle sert
+uniquement à créer les comptes des commerciaux et à leur couper l'accès. Sans
+elle l'application tourne, mais l'écran équipe le dit et refuse ces deux
+opérations plutôt que d'échouer en silence.
 
 ## Suite prévue
 

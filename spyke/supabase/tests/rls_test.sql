@@ -603,6 +603,42 @@ begin
       where id = '88888888-8888-8888-8888-888888888888'));
 end $$;
 
+-- ------------------------------------------- 18. droits d'exécution
+
+do $$
+declare failed boolean := false; n integer;
+begin
+  -- Un commercial connecté ne doit pas pouvoir vider la base.
+  set local role authenticated;
+  set local request.jwt.claim.sub = '22222222-2222-2222-2222-222222222222';
+  begin
+    perform public.purge_stale_leads(0);
+    failed := false;
+  exception when others then failed := true;
+  end;
+  perform t.check('Un commercial ne peut pas déclencher la purge', failed);
+
+  -- Ni quelqu'un qui n'est pas connecté du tout.
+  set local role anon;
+  failed := false;
+  begin
+    perform public.purge_stale_leads(0);
+  exception when others then failed := true;
+  end;
+  perform t.check('Le rôle anon ne peut pas déclencher la purge', failed);
+
+  failed := false;
+  begin
+    perform public.next_lead();
+  exception when others then failed := true;
+  end;
+  perform t.check('Le rôle anon n''obtient pas de fiche de la file', failed);
+
+  set local role postgres;
+  perform t.check('Les fiches sont toujours là',
+    (select count(*) from public.leads) > 0);
+end $$;
+
 -- ---------------------------------------------------------------- verdict
 
 \pset format unaligned
